@@ -1,5 +1,6 @@
 import os
 import sys
+from datetime import datetime, timedelta, timezone
 import requests
 from playwright.sync_api import sync_playwright
 
@@ -52,10 +53,16 @@ with sync_playwright() as p:
         page.goto(PRODUCT_URL, wait_until="domcontentloaded", timeout=45000)
         page.wait_for_timeout(5000)
         status = get_status(page)
+        now_tr = datetime.now(timezone(timedelta(hours=3)))
+        saat = now_tr.strftime("%H:%M")
         print(f"Title: {page.title()} | Beden {TARGET_SIZE}: {status}", flush=True)
+
         if status == "not_found":
             sys.exit(1)
+
         if status in {"in_stock", "low_on_stock"}:
-            notify(f"Zara S beden acildi ({status}):\n{PRODUCT_URL}")
+            notify(f"🚨 ZARA S BEDEN AÇILDI ({status}):\n{PRODUCT_URL}")
+        elif os.getenv("GITHUB_EVENT_NAME") == "workflow_dispatch" or now_tr.minute < 6:
+            notify(f"🕒 [{saat}] Zara S durum: {status}")
     finally:
         browser.close()

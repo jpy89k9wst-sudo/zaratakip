@@ -13,6 +13,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: last_hour.txt
+          key: hour-${{ github.run_id }}
+          restore-keys: hour-
       - run: pip install requests playwright
       - env:
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}

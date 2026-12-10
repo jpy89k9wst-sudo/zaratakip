@@ -1,5 +1,4 @@
 import os
-import sys
 from datetime import datetime, timedelta, timezone
 import requests
 from playwright.sync_api import sync_playwright
@@ -7,6 +6,7 @@ from playwright.sync_api import sync_playwright
 PRODUCT_URL = "https://www.zara.com/tr/tr/cift-tarafli-suni-kurk-ceket-p04341741.html?v1=609450316"
 TARGET_COLOR_ID = "609450316"
 TARGET_SIZE = "S"
+CACHE_FILE = "last_hour.txt"
 
 def notify(text):
     r = requests.post(
@@ -55,14 +55,17 @@ with sync_playwright() as p:
         status = get_status(page)
         now_tr = datetime.now(timezone(timedelta(hours=3)))
         saat = now_tr.strftime("%H:%M")
+        hour_key = now_tr.strftime("%Y-%m-%d-%H")
         print(f"Title: {page.title()} | Beden {TARGET_SIZE}: {status}", flush=True)
 
         if status == "not_found":
-            sys.exit(1)
-
-        if status in {"in_stock", "low_on_stock"}:
+            print("Bu tur engellendi, 5 dk sonra yeni IP ile denenecek.")
+        elif status in {"in_stock", "low_on_stock"}:
             notify(f"🚨 ZARA S BEDEN AÇILDI ({status}):\n{PRODUCT_URL}")
-        elif os.getenv("GITHUB_EVENT_NAME") == "workflow_dispatch" or now_tr.minute < 6:
-            notify(f"🕒 [{saat}] Zara S durum: {status}")
+        else:
+            last_hour = open(CACHE_FILE).read().strip() if os.path.exists(CACHE_FILE) else ""
+            if os.getenv("GITHUB_EVENT_NAME") == "workflow_dispatch" or last_hour != hour_key:
+                notify(f"🕒 [{saat}] Zara S durum: {status}")
+                open(CACHE_FILE, "w").write(hour_key)
     finally:
         browser.close()
